@@ -12,7 +12,7 @@ import org.firstinspires.ftc.teamcode.util.Hw;
 
 /**
  * StarterBot intake: one motor plus two continuous-rotation servos on the Gecko wheels, all
- * spinning together. It also pushes balls up to the launcher. Missing parts are skipped.
+ * spinning together. The turret robot has only the motor. It also pushes balls up to the launcher. Missing parts are skipped.
  */
 public class Intake {
     private final DcMotor motor;
@@ -27,8 +27,8 @@ public class Intake {
 
     public Intake(HardwareMap map) {
         motor = Hw.tryGet(map, DcMotor.class, RobotConfig.INTAKE);
-        leftServo = Hw.tryGet(map, CRServo.class, RobotConfig.INTAKE_SERVO_LEFT);
-        rightServo = Hw.tryGet(map, CRServo.class, RobotConfig.INTAKE_SERVO_RIGHT);
+        leftServo = RobotConfig.HAS_TURRET ? null : Hw.tryGet(map, CRServo.class, RobotConfig.INTAKE_SERVO_LEFT);
+        rightServo = RobotConfig.HAS_TURRET ? null : Hw.tryGet(map, CRServo.class, RobotConfig.INTAKE_SERVO_RIGHT);
         sensor = map.tryGet(DistanceSensor.class, RobotConfig.BALL_SENSOR); // optional, not reported
         if (motor != null) {
             motor.setDirection(dir(RobotConfig.REVERSE_INTAKE));

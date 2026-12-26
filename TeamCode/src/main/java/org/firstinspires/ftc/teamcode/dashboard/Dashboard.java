@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.config.FieldPoses;
 import org.firstinspires.ftc.teamcode.util.Alliance;
 import org.firstinspires.ftc.teamcode.util.Pose2d;
@@ -201,6 +202,10 @@ public final class Dashboard {
         d.put("launcher", new JSONObject().put("present", robot.launcher.present())
                 .put("rpm", number(robot.launcher.getRpm())).put("targetRpm", number(robot.launcher.getTargetRpm()))
                 .put("ready", robot.launcher.atSpeed()).put("feeding", robot.launcher.feeding()));
+        if (RobotConfig.HAS_TURRET) {
+            d.put("turret", new JSONObject().put("status", robot.turret.status())
+                    .put("direction", number(Math.toDegrees(robot.turret.direction()))));
+        }
         d.put("camera", new JSONObject().put("present", robot.vision.present())
                 .put("mode", String.valueOf(robot.vision.getMode())).put("sees", robot.vision.sees())
                 .put("answering", robot.vision.answering())

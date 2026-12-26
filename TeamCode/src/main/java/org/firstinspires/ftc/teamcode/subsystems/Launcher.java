@@ -6,19 +6,24 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.util.Hw;
 
 /**
- * StarterBot launcher: a flywheel motor plus the "windmill" continuous-rotation servo that
- * feeds balls into it. Balls are only fed while the flywheel is at speed, so every shot
+ * The launcher: a flywheel motor plus a feeder that pushes balls into it. The StarterBot's feeder is the
+ * "windmill" continuous-rotation servo. The turret robot has a feeder motor, and a servo that moves the hood.
+ * Balls are only fed while the flywheel is at speed, so every shot
  * leaves at the same speed (consistent shots = more HIVE TIPS).
  */
 public class Launcher {
     private final DcMotorEx fly, fly2;
-    private final CRServo feeder;
+    /** The windmill servo, or the feeder motor on the turret robot. */
+    private final DcMotorSimple feeder;
+    private final Servo hood;
+    private double hoodPosition = Double.NaN;
 
     private double targetRpm = 0;
     private boolean motorsCommanded = false;
@@ -32,9 +37,12 @@ public class Launcher {
         fly = Hw.tryGet(map, DcMotorEx.class, RobotConfig.FLYWHEEL);
         DcMotorEx second = map.tryGet(DcMotorEx.class, RobotConfig.FLYWHEEL_2); // optional, not reported
         fly2 = second;
-        feeder = Hw.tryGet(map, CRServo.class, RobotConfig.FEEDER_SERVO);
+        boolean turretRobot = RobotConfig.HAS_TURRET;
+        feeder = turretRobot ? Hw.tryGet(map, DcMotor.class, RobotConfig.FEEDER_MOTOR)
+                : Hw.tryGet(map, CRServo.class, RobotConfig.FEEDER_SERVO);
+        hood = turretRobot ? Hw.tryGet(map, Servo.class, RobotConfig.HOOD) : null;
         if (feeder != null) {
-            feeder.setDirection(RobotConfig.REVERSE_FEEDER
+            feeder.setDirection((turretRobot ? RobotConfig.REVERSE_FEEDER_MOTOR : RobotConfig.REVERSE_FEEDER)
                     ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
         }
 
@@ -63,6 +71,7 @@ public class Launcher {
         motorsCommanded = true;
         if (rpm > targetRpm * 1.02) fullSpeed = false; // asked for more: being slower now is not a ball
         targetRpm = rpm;
+        if (rpm > 0) moveHood(RobotConfig.LAUNCH_ANGLE_DEG);
         double ticksPerSec = rpm / 60.0 * RobotConfig.FLYWHEEL_TICKS_PER_REV;
         if (fly != null) fly.setVelocity(ticksPerSec);
         if (fly2 != null) fly2.setVelocity(ticksPerSec);
@@ -90,7 +99,22 @@ public class Launcher {
         return targetRpm > 0 && Math.abs(getRpm() - targetRpm) < RobotConfig.LAUNCH_RPM_TOLERANCE;
     }
 
-    // ---------------------------------------------------------------- windmill feeder
+    // ---------------------------------------------------------------- hood
+    /** Both ends measured? Until then we don't move it. */
+    public static boolean hoodMeasured() { return RobotConfig.HOOD_STEEP_POSITION != RobotConfig.HOOD_FLAT_POSITION; }
+
+    /** Set how steeply balls leave, in degrees up from level. It never goes past the two measured ends. */
+    private void moveHood(double degrees) {
+        if (hood == null || !hoodMeasured()) return;
+        double k = (degrees - RobotConfig.HOOD_FLAT_DEG) / (RobotConfig.HOOD_STEEP_DEG - RobotConfig.HOOD_FLAT_DEG);
+        k = Math.max(0, Math.min(1, k));
+        double position = RobotConfig.HOOD_FLAT_POSITION + k * (RobotConfig.HOOD_STEEP_POSITION - RobotConfig.HOOD_FLAT_POSITION);
+        if (position == hoodPosition) return;
+        hoodPosition = position;
+        hood.setPosition(position);
+    }
+
+    // ---------------------------------------------------------------- feeder
     private double feederPower = Double.NaN;
 
     public void feedOn() { setFeeder(RobotConfig.FEEDER_POWER); }

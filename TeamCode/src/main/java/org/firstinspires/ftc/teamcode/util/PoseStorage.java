@@ -16,6 +16,17 @@ public final class PoseStorage {
     public static Field.Side raisedCell = null;
     public static double cellWeight = 0;
     public static int ballsOnBoard = 0;
+    /** The turret motor's ticks when the turret is in its middle, and whether the limit switch told us so. */
+    public static double turretMiddleTicks = 0;
+    public static boolean turretHomed = false;
+
+    /**
+     * Do we still know where the turret points? Yes after homing, and just after AUTO. Otherwise it has to
+     * point at its middle mark at INIT.
+     */
+    public static boolean turretKnown() {
+        return turretHomed || (lastPose != null && System.currentTimeMillis() - savedAtMs < 120_000);
+    }
 
     public static void save(Pose2d pose, Alliance alliance) {
         lastPose = pose;

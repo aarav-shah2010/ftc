@@ -395,6 +395,7 @@ function showReadings() {
   }
   list.push(['To the target', t ? fixed(t.distance, 1) + '″, turn ' + fixed(t.turn, 0) + '°' : 'no target']);
   if (l) list.push(['Launcher', !l.present ? 'not found' : fixed(l.rpm, 0) + ' of ' + fixed(l.targetRpm, 0) + ' rpm' + (l.ready ? ', ready' : '') + (l.feeding ? ', launching' : '')]);
+  if (now.turret) list.push(['Turret', now.turret.status]);
   if (i) list.push(['Intake', !i.present ? 'not found' : i.power > 0 ? 'in' : i.power < 0 ? 'out' : 'off']);
   $('readings').replaceChildren(...list.flatMap(([a, b]) => {
     const dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -462,6 +463,11 @@ function drawMap() {
   c.fillStyle = css('--honey'); c.strokeStyle = css('--card'); c.lineWidth = 2;
   c.beginPath(); c.roundRect(-half, -half, half * 2, half * 2, 4); c.fill(); c.stroke();
   c.fillStyle = css('--honey-ink'); c.beginPath(); c.moveTo(half * .72, 0); c.lineTo(half * .1, -half * .45); c.lineTo(half * .1, half * .45); c.fill();
+  if (now.turret && now.turret.direction != null) { // where the launcher points
+    c.rotate(-now.turret.direction * Math.PI / 180);
+    c.strokeStyle = css('--ink'); c.lineWidth = 3; line(c, 0, 0, half * 1.6, 0);
+    c.fillStyle = css('--ink'); c.beginPath(); c.arc(0, 0, half * .22, 0, 7); c.fill();
+  }
   c.restore();
 }
 function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }

@@ -44,6 +44,8 @@ import org.firstinspires.ftc.teamcode.vision.PollenTracker;
  *   A                     launcher on/off (autopilot off)
  *   X                     "the other CELL is up"
  *   triggers              intake in / out
+ *   Y                     flower arm out / in
+ *   left stick sideways   turret by hand        HOLD back   home the turret (find its limit switch)
  *
  * Rumble: 3 short = the HIVE TIPPED, go to the other side. 1:00 left = 2 short (FLOWER scoring opens).
  * Long = go PARK now (hold B).
@@ -101,6 +103,7 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             robot.update();
             driver.update();
             operator.update();
+            turret();
             pilot.update();
             double secondsLeft = RobotConfig.TELEOP_SECONDS - match.seconds();
 
@@ -151,6 +154,21 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
             }
             robot.addTelemetry(telemetry);
             telemetry.update();
+        }
+    }
+
+    /** The turret aims by itself, unless the operator turns it, or the autopilot is off. */
+    private void turret() {
+        double stick = -gamepad2.left_stick_x;
+        boolean byHand = Math.abs(stick) > STICK_DEADBAND;
+        boolean aimsItself = autopilotOn || gamepad1.left_bumper;
+        pilot.launcher.useTurret = aimsItself && !byHand && !gamepad2.back;
+        if (gamepad2.back) robot.turret.home();
+        else if (!pilot.launcher.useTurret) robot.turret.turnByHand(byHand ? stick : 0);
+
+        if (operator.y()) {
+            if (robot.flowerArm.isOut()) robot.flowerArm.in();
+            else robot.flowerArm.out();
         }
     }
 
@@ -337,6 +355,10 @@ public abstract class BioBuzzTeleOp extends LinearOpMode {
 
     /** Returns the turn power that points us at the upward CELL, or the driver's own if no tags are in view. */
     private double turnTowardHive(double driversTurn) {
+        if (robot.turret.works()) { // the turret does it, the driver keeps driving
+            doing = "AIM: turret";
+            return driversTurn;
+        }
         Assist.Command aim = Assist.aimAtHive(robot.vision.updateHive(alliance()));
         if (aim == null) {
             doing = "AIM: no tags in view";

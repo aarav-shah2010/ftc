@@ -177,13 +177,14 @@ public class Brain {
                 Spot spot = spotOnTheWay(pose, after, up);
                 if (tried.contains(spot)) continue;
                 tried.add(spot);
-                double t = Math.max(Navigator.seconds(pose, spot.pose, side) + AIM_S, tipping) + balls * PER_BALL_S;
+                Pose2d at = facing(spot, pose);
+                double t = Math.max(Navigator.seconds(pose, at, side) + AIM_S, tipping) + balls * PER_BALL_S;
                 boolean tips = balls >= HiveTracker.ballsToTip(weight);
                 // A TIP is worth more than PARK, as long as it still happens before the end.
-                if (left - t < (mayPark && !tips ? secondsToPark(spot.pose) : LAST_TIP_S)) continue;
+                if (left - t < (mayPark && !tips ? secondsToPark(at) : LAST_TIP_S)) continue;
                 double worth = tips ? TIP * Math.pow(spot.chance, 2) : balls * BALL_IN_CELL * spot.chance;
-                plan.add(new Step(Kind.LAUNCH, spot.pose, null, balls));
-                look(spot.pose, left - t, onBoard - balls, tips ? up.other() : up, tips ? 0 : weight + balls,
+                plan.add(new Step(Kind.LAUNCH, at, null, balls));
+                look(at, left - t, onBoard - balls, tips ? up.other() : up, tips ? 0 : weight + balls,
                         tips ? TIP_S : 0, value + worth - PER_SECOND * t, plan);
                 plan.remove(plan.size() - 1);
             }
@@ -203,13 +204,18 @@ public class Brain {
         }
     }
 
+    /** With a turret the robot doesn't have to turn to launch: it can already face the way it goes next. */
+    private static Pose2d facing(Spot spot, Pose2d from) {
+        return RobotConfig.HAS_TURRET ? Pose2d.ofRadians(spot.pose.x, spot.pose.y, from.heading) : spot.pose;
+    }
+
     /** The launch spot that costs the least driving between `from` and `after` (null = just the nearest). */
     private Spot spotOnTheWay(Pose2d from, Pose2d after, Side up) {
         Spot best = null;
         double lowest = Double.POSITIVE_INFINITY;
         for (Spot s : up == Side.AUDIENCE ? audienceSpots : farSpots) {
-            double cost = Navigator.seconds(from, s.pose, side) + 6 * (1 - s.chance);
-            if (after != null) cost += Navigator.seconds(s.pose, after, side);
+            double cost = Navigator.seconds(from, facing(s, from), side) + 6 * (1 - s.chance);
+            if (after != null) cost += Navigator.seconds(facing(s, from), after, side);
             if (cost < lowest) {
                 lowest = cost;
                 best = s;

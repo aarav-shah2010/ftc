@@ -96,7 +96,7 @@ public class TeleOpSimTest {
         return new Pose2d(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), 0);
     }
 
-    private double play(String what, boolean camera, Consumer<SimRobot> setUp) throws Exception {
+    double play(String what, boolean camera, Consumer<SimRobot> setUp) throws Exception {
         int tips = 0, in = 0, all = 0;
         double off = 0;
         for (int seed = 1; seed <= MATCHES; seed++) {
