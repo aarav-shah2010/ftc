@@ -30,6 +30,9 @@ public final class Pose2d {
 
     public Pose2d withHeading(double headingRad) { return ofRadians(x, y, headingRad); }
 
+    /** The same place, facing this much further counter-clockwise. */
+    public Pose2d turned(double radians) { return ofRadians(x, y, heading + radians); }
+
     /** Wrap an angle to (-pi, pi]. */
     public static double wrap(double a) {
         while (a > Math.PI) a -= 2 * Math.PI;

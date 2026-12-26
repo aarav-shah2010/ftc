@@ -5,11 +5,13 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.I2cDeviceSynchSimple;
 import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -55,6 +57,21 @@ public class SimRobot {
     double realLaunchAngle = 60, realSpeedShare = 0.50, realLaunchHeight = 13.5;
     boolean cameraInBack = true;
     double realCameraTilt = 41, realCameraHeight = 14;
+
+    // The TURRET (only when RobotConfig.HAS_TURRET). Degrees from its middle, like Turret.java.
+    final boolean turretRobot = RobotConfig.HAS_TURRET;
+    static final double BUMP_STOP = 178, TURRET_TOP_DEG_S = 312 * 6 / 2.75, TURRET_LAG_S = 0.06;
+    final SimMotor turret = new SimMotor(), feederMotor = new SimMotor();
+    double turretAngle = 0, realSwitch = -175, mostTurretAngle = 0;
+    int bumps = 0;
+    /** Something is stuck in the gears / the switch is wired wrong. */
+    boolean turretJammed = false, switchAlwaysPressed = false, switchMissing = false;
+    final double[] servoAt = {Double.NaN, Double.NaN}; // hood, flower arm
+
+    /** Which way the launcher points on the field, and how far in front of the robot's center it sits. */
+    private double launchDirection() {
+        return heading + (turretRobot ? Math.toRadians(RobotConfig.TURRET_MIDDLE_DEG + turretAngle) : Math.PI);
+    }
 
     // The HIVE: which CELL is up (-1 = the one near the audience), and how heavy it is.
     static final double NECTAR = 1.67, TIPS_AT = 7.5, TIP_SECONDS = 1.0;
@@ -119,6 +136,7 @@ public class SimRobot {
         realLaunchAngle += random.nextGaussian() * 0.7;
         realSpeedShare *= 1 + random.nextGaussian() * 0.01;
         realCameraTilt += random.nextGaussian();
+        if (turretRobot) turretAngle = random.nextGaussian() * 2; // pointed at its mark by hand
         x += random.nextGaussian() * 0.6;
         y += random.nextGaussian() * 0.6;
         heading += Math.toRadians(random.nextGaussian() * 0.7);
@@ -130,6 +148,7 @@ public class SimRobot {
     synchronized boolean anythingRunning() {
         return fl.command != 0 || fr.command != 0 || bl.command != 0 || br.command != 0
                 || intake.command != 0 || launcher.command != 0
+                || turret.command != 0 || feederMotor.command != 0
                 || leftIntake.power != 0 || rightIntake.power != 0 || windmill.power != 0;
     }
 
@@ -149,6 +168,9 @@ public class SimRobot {
     private void tick(double dt) {
         for (SimMotor m : new SimMotor[] {fl, fr, bl, br, intake}) m.speed += (m.command - m.speed) * dt / MOTOR_LAG_S;
         launcher.speed += (launcher.command - launcher.speed) * dt / LAUNCHER_LAG_S;
+
+        turnTurret(dt);
+        if (turretRobot) windmill.power = feederMotor.command;
 
         vf = (fl.speed + fr.speed + bl.speed + br.speed) / 4 * TOP_SPEED;
         double wheelLeft = (-fl.speed + fr.speed + bl.speed - br.speed) / 4 * TOP_SPEED;
@@ -182,6 +204,21 @@ public class SimRobot {
         moveHive(dt);
     }
 
+    private void turnTurret(double dt) {
+        if (turretJammed) turret.command = turret.speed = 0;
+        turret.speed += (turret.command - turret.speed) * dt / TURRET_LAG_S;
+        double moved = (Math.abs(turret.speed) < 0.015 ? 0 : turret.speed) * TURRET_TOP_DEG_S * dt; // friction
+        if (Math.abs(turretAngle + moved) > BUMP_STOP) {
+            if (Math.abs(turret.speed) > 0.2) bumps++;
+            turret.speed = moved = 0;
+        }
+        turretAngle += moved;
+        turret.ticks += moved * 537.7 * 2.75 / 360;
+        mostTurretAngle = Math.max(mostTurretAngle, Math.abs(turretAngle));
+    }
+
+    private boolean onSwitch() { return switchAlwaysPressed || (realSwitch < 0 ? turretAngle <= realSwitch : turretAngle >= realSwitch); }
+
     /** The pods measure this much too much. */
     double podScale = 1.003;
 
@@ -194,8 +231,8 @@ public class SimRobot {
         if (!openFloor && Math.abs(x) < 24.73 + half && Math.abs(y) < 19.5 + half) {
             frameHits++;
             if (Math.abs(oldX) < 24.73 + half && Math.abs(oldY) < 19.5 + half) return; // a test put it there
-            x = oldX;
-            y = oldY;
+            // Slide along the frame, like a real robot.
+            if (Math.abs(oldX) >= 24.73 + half) x = oldX; else y = oldY;
         }
     }
 
@@ -250,10 +287,10 @@ public class SimRobot {
         onBoard--;
         double rim = launcher.speed * LAUNCHER_TOP_RPM / 60 * Math.PI * 0.096;
         double speed = rim * realSpeedShare * (1 + random.nextGaussian() * 0.015);
-        double direction = heading + Math.PI + Math.toRadians(random.nextGaussian());
+        double out = launchDirection(), direction = out + Math.toRadians(random.nextGaussian());
         launcher.speed *= 0.93; // every ball slows the wheel down
         double flat = speed * Math.cos(Math.toRadians(realLaunchAngle)), in = 0.0254;
-        double bx = (x - 6 * Math.cos(heading)) * in, by = (y - 6 * Math.sin(heading)) * in, bz = realLaunchHeight * in;
+        double bx = (x + 6 * Math.cos(out)) * in, by = (y + 6 * Math.sin(out)) * in, bz = realLaunchHeight * in;
         double bvx = flat * Math.cos(direction) + (vf * Math.cos(heading) - vl * Math.sin(heading)) * in;
         double bvy = flat * Math.sin(direction) + (vf * Math.sin(heading) + vl * Math.cos(heading)) * in;
         double bvz = speed * Math.sin(Math.toRadians(realLaunchAngle)), t = 0, h = 0.004;
@@ -343,9 +380,20 @@ public class SimRobot {
         if (withMechanisms) {
             map.put(RobotConfig.INTAKE, motor(intake));
             map.put(RobotConfig.FLYWHEEL, motor(launcher));
-            map.put(RobotConfig.INTAKE_SERVO_LEFT, servo(leftIntake));
-            map.put(RobotConfig.INTAKE_SERVO_RIGHT, servo(rightIntake));
-            map.put(RobotConfig.FEEDER_SERVO, servo(windmill));
+            if (turretRobot) {
+                map.put(RobotConfig.FEEDER_MOTOR, motor(feederMotor));
+                map.put(RobotConfig.TURRET, turretMotor());
+                map.put(RobotConfig.HOOD, positionServo(0));
+                map.put(RobotConfig.FLOWER_ARM, positionServo(1));
+                if (!switchMissing) map.put(RobotConfig.TURRET_SWITCH, fake(DigitalChannel.class, (name, a) -> {
+                    step();
+                    return name.equals("getState") ? !onSwitch() : null; // active-low
+                }));
+            } else {
+                map.put(RobotConfig.INTAKE_SERVO_LEFT, servo(leftIntake));
+                map.put(RobotConfig.INTAKE_SERVO_RIGHT, servo(rightIntake));
+                map.put(RobotConfig.FEEDER_SERVO, servo(windmill));
+            }
         }
         if (ballSensor) {
             map.put(RobotConfig.BALL_SENSOR, fake(DistanceSensor.class, (name, a) -> {
@@ -431,6 +479,28 @@ public class SimRobot {
                     default: return null;
                 }
             }
+        });
+    }
+
+    private DcMotorEx turretMotor() {
+        return fake(DcMotorEx.class, (name, a) -> {
+            step();
+            synchronized (this) {
+                switch (name) {
+                    case "setPower": turret.command = Math.max(-1, Math.min(1, (double) a[0])); return null;
+                    case "getPower": return turret.command;
+                    case "getCurrentPosition": return (int) Math.floor(turret.ticks);
+                    case "getVelocity": return Math.round(turret.speed * TURRET_TOP_DEG_S * 537.7 * 2.75 / 360 / 20) * 20.0;
+                    default: return null;
+                }
+            }
+        });
+    }
+
+    private Servo positionServo(int which) {
+        return fake(Servo.class, (name, a) -> {
+            if (name.equals("setPosition")) servoAt[which] = (double) a[0];
+            return null;
         });
     }
 
@@ -530,8 +600,8 @@ public class SimRobot {
 
         /** {tx, ty} in degrees (right and up are +, like the Limelight), or null when out of view. */
         private double[] see(double fx, double fy, double height) {
-            double cx = x + (cameraInBack ? -4 : 6) * Math.cos(heading), cy = y + (cameraInBack ? -4 : 6) * Math.sin(heading);
-            double looks = heading + (cameraInBack ? Math.PI : 0);
+            double looks = turretRobot ? launchDirection() : heading + (cameraInBack ? Math.PI : 0);
+            double cx = x + (cameraInBack ? 4 : 6) * Math.cos(looks), cy = y + (cameraInBack ? 4 : 6) * Math.sin(looks);
             double tx = -Math.toDegrees(Pose2d.wrap(Math.atan2(fy - cy, fx - cx) - looks)) + random.nextGaussian() * 0.2;
             double ty = Math.toDegrees(Math.atan2(height - realCameraHeight, Math.hypot(fx - cx, fy - cy)))
                     - (cameraInBack ? realCameraTilt : 0) + random.nextGaussian() * 0.2;

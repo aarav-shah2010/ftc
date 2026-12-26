@@ -24,7 +24,7 @@ public class EveryOpModeSimTest {
                 new Test00RobotCheck(), new Test01WhatsConnected(), new Test02DriveMotors(), new Test03Odometry(),
                 new Test04AutoDriving(), new Test05Intake(), new Test06Launcher(), new Test07Camera(),
                 new Test08HiveAim(), new Test09CollectPollen(), new Test10AutoSteps(), new Test11DashboardControl(),
-                new Test12ShotTuning()};
+                new Test12ShotTuning(), new Test13Turret(), new Test14HoodAndArm()};
     }
 
     /** With all parts plugged in, and again with only the wheels. Nothing may crash or keep running. */

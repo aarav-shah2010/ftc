@@ -17,6 +17,16 @@ public final class RobotConfig {
     private RobotConfig() {}
 
     // =====================================================================
+    // WHICH ROBOT IS THIS?
+    // =====================================================================
+    /**
+     * false = the StarterBot: it launches over its back, so the whole robot turns to aim.
+     * true  = the robot with the TURRET. Set this when the turret is on the robot and wired.
+     * The settings for the turret, its feeder, the hood and the flower arm are at the end of this file.
+     */
+    public static boolean HAS_TURRET = false;
+
+    // =====================================================================
     // Drivetrain (mecanum)
     // =====================================================================
     // StarterBot: 4 x goBILDA 5203 312 rpm motors, 104 mm GripForce mecanum wheels (Strafer chassis)
@@ -106,9 +116,12 @@ public final class RobotConfig {
     public static double FEED_SECONDS_PER_BALL = 0.40;
 
     // --- What the autopilot needs to know about the launcher (see brain/ShotPlanner) ---
-    /** The StarterBot throws balls out over its BACK. */
+    /** The StarterBot throws balls out over its BACK. (Not used with a turret.) */
     public static boolean LAUNCHES_BACKWARD = true;
-    /** MEASURE: how steeply the ball leaves, in degrees up from level. */
+    /**
+     * MEASURE: how steeply the ball leaves, in degrees UP FROM LEVEL. 0 = flat, 90 = straight up.
+     * With a hood, the hood is moved to this angle. Below about 46 the HIVE is out of reach (see the README).
+     */
     public static double LAUNCH_ANGLE_DEG = 60;
     /** MEASURE: how high the ball is when it leaves, and how far from the robot's center. */
     public static double LAUNCH_HEIGHT_IN = 13, LAUNCH_EXIT_FROM_CENTER_IN = 6;
@@ -234,4 +247,58 @@ public final class RobotConfig {
     // ------------------------------------------------------------------ robot size
     /** Front to back, in inches. The dashboard draws the robot this big. */
     public static double ROBOT_LENGTH_IN = 18;
+
+    // =====================================================================
+    // TURRET ROBOT (only used when HAS_TURRET = true)
+    // =====================================================================
+    // Turret angles: degrees from the middle of its travel, counter-clockwise (seen from above) = +.
+    public static String TURRET = "turret";
+    /** Run "Test 13: Turret". Right stick to the left must turn it LEFT, and the angle must go UP. */
+    public static boolean REVERSE_TURRET = false;
+    /** CHECK which motor it is. 537.7 = goBILDA 312 rpm. */
+    public static double TURRET_MOTOR_TICKS_PER_REV = 537.7;
+    /** Motor turns for one turret turn (from the building team). */
+    public static double TURRET_GEAR_RATIO = 2.75;
+    /** Never further than this from the middle, so the wires don't twist. */
+    public static double TURRET_LIMIT_DEG = 170;
+    /** Where the launcher points when the turret is in the middle of its travel. 0 = the robot's front, 180 = its back. */
+    public static double TURRET_MIDDLE_DEG = 0;
+    /** The homing switch: pressed = off (active-low). "REV Touch Sensor" and "Digital Device" both work. */
+    public static String TURRET_SWITCH = "turretLimit";
+    /** MEASURE: the angle where the switch gets pressed. Negative = at the clockwise end. A bit outside the limit. */
+    public static double TURRET_SWITCH_DEG = -175;
+    /** MEASURE: how far the turret's center is in FRONT of the robot's center. Behind = negative. */
+    public static double TURRET_FORWARD_IN = 0;
+    /** The camera rides on the turret. MEASURE: how far it is in front of the turret's center. */
+    public static double TURRET_CAMERA_FORWARD_IN = 4;
+
+    /** Degrees per second at full power: 312 rpm / 2.75. */
+    public static double TURRET_TOP_SPEED = 312 * 6 / 2.75;
+    public static double TURRET_MAX_POWER = 0.7, TURRET_HAND_POWER = 0.3, TURRET_HOMING_POWER = 0.15;
+    /** TUNE: degrees per second for every degree it is off. Shakes? Lower it. Slow? Raise it. */
+    public static double TURRET_KP = 9;
+    /** TUNE: extra power when it is slower than wanted, brakes when it is faster. Per degree per second. */
+    public static double TURRET_KD = 0.001;
+    /** TUNE: the least power that makes it move. */
+    public static double TURRET_FRICTION = 0.03;
+    /** With at least this much power it must move, otherwise it is blocked. */
+    public static double TURRET_STUCK_POWER = 0.07;
+
+    // --- Feeder: a motor that pushes balls up through the middle of the turret (instead of the windmill servo) ---
+    public static String FEEDER_MOTOR = "feeder";
+    public static boolean REVERSE_FEEDER_MOTOR = false;
+
+    // --- Hood: a servo that sets how steeply the ball leaves ---
+    public static String HOOD = "hoodServo";
+    /**
+     * MEASURE with Test 14: two servo positions, and how steeply a ball leaves at each (degrees UP FROM LEVEL).
+     * While both positions are the same, the hood is not used.
+     */
+    public static double HOOD_STEEP_DEG = 70, HOOD_STEEP_POSITION = 0.5;
+    public static double HOOD_FLAT_DEG = 46, HOOD_FLAT_POSITION = 0.5;
+
+    // --- Flower arm ---
+    public static String FLOWER_ARM = "flowerArm";
+    /** MEASURE with Test 14. While both are the same, the arm is not used. */
+    public static double FLOWER_ARM_IN = 0.5, FLOWER_ARM_OUT = 0.5;
 }

@@ -99,13 +99,16 @@ public class HiveTracker {
         if (countedWrong) weight = Field.TIP_WEIGHT - 1;
     }
 
-    /** Call once per loop. `view` is null when the camera is doing something else or is not there. */
-    public void update(Pose2d pose, Vision.HiveView view) {
+    /**
+     * Call once per loop. `view` is null when the camera is doing something else or is not there.
+     * @param camera where the camera is and which way it looks (Robot.cameraPose)
+     */
+    public void update(Pose2d pose, Pose2d camera, Vision.HiveView view) {
         Side here = Math.abs(pose.y) < CLEARLY_ON_A_SIDE_IN ? null : pose.y < 0 ? Side.AUDIENCE : Side.FAR;
         int cell = here == null ? -1 : cellOn(here);
         seenNow = view != null && cell >= 0 && view.count[cell] >= 2;
         if (!seenNow) notSeeing.reset();
-        boolean missing = view != null && !seenNow && everSeen && here == up && shouldSeeTags(pose);
+        boolean missing = view != null && !seenNow && everSeen && here == up && shouldSeeTags(camera);
         if (!missing) notMissing.reset();
         missingNow = missing && notMissing.seconds() > 0.05;
 
@@ -118,7 +121,7 @@ public class HiveTracker {
                     weight = Field.TIP_WEIGHT - 1; // it should have TIPPED, so something missed: one more
                     Dashboard.event("No TIP yet: one more ball");
                 }
-                correctAim(pose, view.tx[cell], view.count[cell]);
+                correctAim(camera, view.tx[cell], view.count[cell]);
             }
         } else if (missing && notMissing.seconds() >= BELIEVE_MISSING_S) {
             flipSeen("the tags are gone");
@@ -138,53 +141,46 @@ public class HiveTracker {
     private double tagsY(Side side) { return side.sign * Field.TAGS_OUT; }
 
     /** Direction from the camera to the raised CELL's tags, seen from the camera's own middle line (radians, left = +). */
-    private double expectedBearing(Pose2d p) {
-        double cx = p.x + RobotConfig.CAMERA_FORWARD_IN * Math.cos(p.heading);
-        double cy = p.y + RobotConfig.CAMERA_FORWARD_IN * Math.sin(p.heading);
-        double looks = p.heading + (RobotConfig.CAMERA_FACES_BACK ? Math.PI : 0);
-        return Pose2d.wrap(Math.atan2(tagsY(up) - cy, tagsX() - cx) - looks);
+    private double expectedBearing(Pose2d camera) {
+        return Pose2d.wrap(Math.atan2(tagsY(up) - camera.y, tagsX() - camera.x) - camera.heading);
     }
 
     /**
      * Where the tags say the robot is, minus where odometry says it is: {dx, dy} in inches. Null when the
      * middle of the CELL is not clearly in view or the answer makes no sense. The gyro gives the heading.
      */
-    public double[] positionError(Pose2d p, Vision.HiveView view) {
+    public double[] positionError(Pose2d camera, Vision.HiveView view) {
         if (!seenNow || view == null) return null;
         int cell = cellOn(up);
         if (view.count[cell] < Field.TAG_OFFSETS.length) return null;
         double steep = Math.toRadians(RobotConfig.CAMERA_TILT_DEG + view.ty[cell]);
         double distance = (Field.TAGS_HEIGHT - RobotConfig.CAMERA_HEIGHT_IN) / Math.tan(steep);
-        double toTags = p.heading + (RobotConfig.CAMERA_FACES_BACK ? Math.PI : 0)
-                - Math.toRadians(view.tx[cell] - RobotConfig.AIM_TX_OFFSET_DEG);
-        double x = tagsX() - distance * Math.cos(toTags) - RobotConfig.CAMERA_FORWARD_IN * Math.cos(p.heading);
-        double y = tagsY(up) - distance * Math.sin(toTags) - RobotConfig.CAMERA_FORWARD_IN * Math.sin(p.heading);
-        double dx = x - p.x, dy = y - p.y;
+        double toTags = camera.heading - Math.toRadians(view.tx[cell] - RobotConfig.AIM_TX_OFFSET_DEG);
+        double dx = tagsX() - distance * Math.cos(toTags) - camera.x;
+        double dy = tagsY(up) - distance * Math.sin(toTags) - camera.y;
         return Math.hypot(dx, dy) < 10 ? new double[] {dx, dy} : null;
     }
 
     /** If the robot really is where odometry says, the camera is tilted up this much. NaN without tags. */
-    public double measuredTilt(Pose2d p, Vision.HiveView view) {
+    public double measuredTilt(Pose2d camera, Vision.HiveView view) {
         int cell = cellOn(up);
         if (!seenNow || view == null || view.count[cell] < Field.TAG_OFFSETS.length) return Double.NaN;
-        double cx = p.x + RobotConfig.CAMERA_FORWARD_IN * Math.cos(p.heading);
-        double cy = p.y + RobotConfig.CAMERA_FORWARD_IN * Math.sin(p.heading);
-        double distance = Math.hypot(tagsX() - cx, tagsY(up) - cy);
+        double distance = Math.hypot(tagsX() - camera.x, tagsY(up) - camera.y);
         return Math.toDegrees(Math.atan2(Field.TAGS_HEIGHT - RobotConfig.CAMERA_HEIGHT_IN, distance)) - view.ty[cell];
     }
 
-    private boolean shouldSeeTags(Pose2d p) {
-        double distance = Math.hypot(tagsX() - p.x, tagsY(up) - p.y);
+    private boolean shouldSeeTags(Pose2d camera) {
+        double distance = Math.hypot(tagsX() - camera.x, tagsY(up) - camera.y);
         double height = Math.toDegrees(Math.atan2(Field.TAGS_HEIGHT - RobotConfig.CAMERA_HEIGHT_IN, distance));
         return distance > 25 && distance < 70
-                && Math.abs(Math.toDegrees(expectedBearing(p))) < 15
+                && Math.abs(Math.toDegrees(expectedBearing(camera))) < 15
                 && Math.abs(height - RobotConfig.CAMERA_TILT_DEG) < 12;
     }
 
-    private void correctAim(Pose2d pose, double tx, int tags) {
+    private void correctAim(Pose2d camera, double tx, int tags) {
         if (tags < Field.TAG_OFFSETS.length) return; // only the middle of all 4 is the middle of the CELL
         double measured = -Math.toRadians(tx - RobotConfig.AIM_TX_OFFSET_DEG); // tx is positive to the RIGHT
-        double off = Pose2d.wrap(measured - expectedBearing(pose));
+        double off = Pose2d.wrap(measured - expectedBearing(camera));
         double limit = Math.toRadians(8);
         off = Math.max(-limit, Math.min(limit, off));
         aimCorrection += 0.15 * (off - aimCorrection);

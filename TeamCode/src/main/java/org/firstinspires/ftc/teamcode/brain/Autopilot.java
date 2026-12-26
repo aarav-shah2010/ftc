@@ -48,11 +48,11 @@ public class Autopilot {
     public void update() {
         boolean lookingForPollen = robot.vision.getMode() == Vision.Mode.POLLEN;
         Vision.HiveView view = lookingForPollen ? null : robot.vision.lookAtHive(alliance);
-        hive.update(robot.pose(), view);
-        cameraTilt = hive.measuredTilt(robot.pose(), view);
+        hive.update(robot.pose(), robot.cameraPose(), view);
+        cameraTilt = hive.measuredTilt(robot.cameraPose(), view);
         // Only in TELEOP: in 30 seconds odometry hardly drifts, and AUTO scored less with it.
         boolean steady = Math.hypot(robot.vx(), robot.vy()) < 20 && Math.abs(robot.turnRate()) < 0.5;
-        double[] off = !inAuto && RobotConfig.CAMERA_CORRECTS_POSITION && steady ? hive.positionError(robot.pose(), view) : null;
+        double[] off = !inAuto && RobotConfig.CAMERA_CORRECTS_POSITION && steady ? hive.positionError(robot.cameraPose(), view) : null;
         if (off != null) robot.correctPosition(off[0] * CORRECT_EACH_LOOP, off[1] * CORRECT_EACH_LOOP);
         launcher.update(spin);
     }

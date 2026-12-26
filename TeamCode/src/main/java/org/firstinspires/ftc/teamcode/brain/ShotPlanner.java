@@ -17,7 +17,9 @@ import org.firstinspires.ftc.teamcode.util.Pose2d;
  */
 public final class ShotPlanner {
     public static final class Shot {
-        /** Point the robot's FRONT this way (radians). The launcher may be on the back. */
+        /** The way the ball must fly (radians, field). */
+        public final double direction;
+        /** Without a turret: point the robot's FRONT this way. The launcher may be on the back. */
         public final double heading;
         public final double rpm;
         /** Ball exit to the CELL opening, in inches. */
@@ -29,8 +31,8 @@ public final class ShotPlanner {
         /** What the driver should do when the chance is bad. "" when it is fine. */
         public final String advice;
 
-        Shot(double heading, double rpm, double range, double chance, double tolerance, String advice) {
-            this.heading = heading; this.rpm = rpm; this.range = range;
+        Shot(double direction, double heading, double rpm, double range, double chance, double tolerance, String advice) {
+            this.direction = direction; this.heading = heading; this.rpm = rpm; this.range = range;
             this.chance = chance; this.tolerance = tolerance; this.advice = advice;
         }
     }
@@ -64,25 +66,26 @@ public final class ShotPlanner {
 
     // ------------------------------------------------------------------ asking
     /**
+     * @param from  where the launcher is. Its heading doesn't matter.
      * @param vx,vy how fast the robot is moving on the field, in/s. The ball keeps that speed, so we
      *              aim to the side to make up for it.
      */
-    public Shot solve(Pose2d robot, double vx, double vy, Field.Side up) {
+    public Shot solve(Pose2d from, double vx, double vy, Field.Side up) {
         double aimX = Field.hiveX(alliance), aimY = up.sign * Field.AIM_OUT;
         double x = aimX, y = aimY, range = 0;
         for (int i = 0; i < 4; i++) { // the lead depends on the time in the air, which depends on the lead
-            range = Math.hypot(x - robot.x, y - robot.y) - RobotConfig.LAUNCH_EXIT_FROM_CENTER_IN;
+            range = Math.hypot(x - from.x, y - from.y) - RobotConfig.LAUNCH_EXIT_FROM_CENTER_IN;
             double t = lookUp(times, range);
             if (Double.isNaN(t)) break;
             x = aimX - vx * t;
             y = aimY - vy * t;
         }
-        double direction = Math.atan2(y - robot.y, x - robot.x);
+        double direction = Math.atan2(y - from.y, x - from.x);
         double heading = RobotConfig.LAUNCHES_BACKWARD ? Pose2d.wrap(direction + Math.PI) : direction;
         double speed = lookUp(speeds, range);
 
         // 0 = straight in front of the opening, 90 = beside it, more = behind it
-        double out = (robot.y - aimY) * up.sign, side = Math.abs(robot.x - aimX);
+        double out = (from.y - aimY) * up.sign, side = Math.abs(from.x - aimX);
         double offAxis = Math.toDegrees(Math.atan2(side, out));
         double chance = Double.isNaN(speed) || rpmFor(speed) > RobotConfig.LAUNCH_MAX_RPM ? 0 : chance(range, offAxis);
         double tolerance = Math.atan(4 * Math.cos(Math.toRadians(Math.min(offAxis, 80))) / Math.max(range, 1));
@@ -93,7 +96,7 @@ public final class ShotPlanner {
             if (offAxis > 62) advice = "go to the " + (up == Field.Side.AUDIENCE ? "AUDIENCE" : "FAR") + " side of the HIVE";
             else advice = range < 50 ? "back away from the HIVE" : "get closer to the HIVE";
         }
-        return new Shot(heading, Double.isNaN(speed) ? RobotConfig.LAUNCH_RPM : rpmFor(speed), range, chance, tolerance, advice);
+        return new Shot(direction, heading, Double.isNaN(speed) ? RobotConfig.LAUNCH_RPM : rpmFor(speed), range, chance, tolerance, advice);
     }
 
     private double chance(double range, double offAxis) {

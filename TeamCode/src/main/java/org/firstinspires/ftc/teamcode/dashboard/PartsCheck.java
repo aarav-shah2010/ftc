@@ -5,10 +5,12 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
@@ -30,7 +32,8 @@ final class PartsCheck {
 
     /** The kinds of device we use, called what "Configure Robot" calls them. */
     private static final String MOTOR = "Motor", SPINNING_SERVO = "Continuous Rotation Servo", SERVO = "Servo",
-            CAMERA = "Limelight3A", PINPOINT = "goBILDA Pinpoint Odometry Computer", GYRO = "IMU", OTHER = "something else";
+            CAMERA = "Limelight3A", PINPOINT = "goBILDA Pinpoint Odometry Computer", GYRO = "IMU",
+            TOUCH = "REV Touch Sensor", DIGITAL = "Digital Device", OTHER = "something else";
 
     static JSONObject check(HardwareMap map) throws JSONException {
         Map<String, String> inConfig = new TreeMap<>();
@@ -45,10 +48,21 @@ final class PartsCheck {
         parts.put(wheel(map, "Back right wheel", RobotConfig.BACK_RIGHT, false, false));
         parts.put(part(inConfig, "Gyro", RobotConfig.IMU_NAME, GYRO));
         parts.put(part(inConfig, "Intake motor", RobotConfig.INTAKE, MOTOR));
-        parts.put(part(inConfig, "Left intake servo", RobotConfig.INTAKE_SERVO_LEFT, SPINNING_SERVO));
-        parts.put(part(inConfig, "Right intake servo", RobotConfig.INTAKE_SERVO_RIGHT, SPINNING_SERVO));
+        if (!RobotConfig.HAS_TURRET) {
+            parts.put(part(inConfig, "Left intake servo", RobotConfig.INTAKE_SERVO_LEFT, SPINNING_SERVO));
+            parts.put(part(inConfig, "Right intake servo", RobotConfig.INTAKE_SERVO_RIGHT, SPINNING_SERVO));
+        }
         parts.put(part(inConfig, "Launcher motor", RobotConfig.FLYWHEEL, MOTOR));
-        parts.put(part(inConfig, "Launcher feeder", RobotConfig.FEEDER_SERVO, SPINNING_SERVO));
+        if (RobotConfig.HAS_TURRET) {
+            parts.put(part(inConfig, "Launcher feeder", RobotConfig.FEEDER_MOTOR, MOTOR));
+            parts.put(part(inConfig, "Turret motor", RobotConfig.TURRET, MOTOR));
+            boolean digital = DIGITAL.equals(inConfig.get(RobotConfig.TURRET_SWITCH)); // both kinds are fine
+            parts.put(part(inConfig, "Turret limit switch", RobotConfig.TURRET_SWITCH, digital ? DIGITAL : TOUCH));
+            parts.put(part(inConfig, "Launcher hood", RobotConfig.HOOD, SERVO));
+            parts.put(part(inConfig, "Flower arm", RobotConfig.FLOWER_ARM, SERVO));
+        } else {
+            parts.put(part(inConfig, "Launcher feeder", RobotConfig.FEEDER_SERVO, SPINNING_SERVO));
+        }
         parts.put(part(inConfig, "Odometry computer", RobotConfig.PINPOINT, PINPOINT));
         parts.put(part(inConfig, "Camera", RobotConfig.LIMELIGHT, CAMERA));
 
@@ -68,6 +82,8 @@ final class PartsCheck {
         if (map.getAllNames(Limelight3A.class).contains(name)) return CAMERA;
         if (map.getAllNames(GoBildaPinpointDriver.class).contains(name)) return PINPOINT;
         if (map.getAllNames(IMU.class).contains(name)) return GYRO;
+        if (map.getAllNames(TouchSensor.class).contains(name)) return TOUCH;
+        if (map.getAllNames(DigitalChannel.class).contains(name)) return DIGITAL;
         return OTHER;
     }
 

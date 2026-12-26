@@ -6,12 +6,18 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.config.RobotConfig;
+import org.firstinspires.ftc.teamcode.subsystems.FlowerArm;
+import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.util.Hw;
+import org.firstinspires.ftc.teamcode.util.PoseStorage;
 
 /** Nothing moves. Shows OK or a problem for every part, so run it before every match. */
 @TeleOp(name = "Test 00: Robot Check", group = "Tests")
@@ -37,14 +43,30 @@ public class Test00RobotCheck extends LinearOpMode {
             telemetry.addLine("--- Works without, but does less ---");
             pinpoint();
             device(DcMotorEx.class, RobotConfig.INTAKE);
-            device(CRServo.class, RobotConfig.INTAKE_SERVO_LEFT);
-            device(CRServo.class, RobotConfig.INTAKE_SERVO_RIGHT);
             device(DcMotorEx.class, RobotConfig.FLYWHEEL);
-            device(CRServo.class, RobotConfig.FEEDER_SERVO);
+            if (RobotConfig.HAS_TURRET) {
+                device(DcMotorEx.class, RobotConfig.FEEDER_MOTOR);
+                device(DcMotorEx.class, RobotConfig.TURRET);
+                if (hardwareMap.tryGet(TouchSensor.class, RobotConfig.TURRET_SWITCH) == null)
+                    device(DigitalChannel.class, RobotConfig.TURRET_SWITCH);
+                else report(RobotConfig.TURRET_SWITCH, null);
+                device(Servo.class, RobotConfig.HOOD);
+                device(Servo.class, RobotConfig.FLOWER_ARM);
+            } else {
+                device(CRServo.class, RobotConfig.INTAKE_SERVO_LEFT);
+                device(CRServo.class, RobotConfig.INTAKE_SERVO_RIGHT);
+                device(CRServo.class, RobotConfig.FEEDER_SERVO);
+            }
             report(RobotConfig.LIMELIGHT, camera == null ? "not in the configuration"
                     : camera.isConnected() ? null : "found, but not answering (still starting up, or unplugged?)");
 
             telemetry.addLine("--- Settings ---");
+            telemetry.addLine("     Robot: " + (RobotConfig.HAS_TURRET ? "with the TURRET" : "StarterBot, no turret") + " (HAS_TURRET)");
+            if (RobotConfig.HAS_TURRET) {
+                report("Turret homed", PoseStorage.turretHomed ? null : "not since the hub was switched on (Test 13, HOLD A)");
+                report("Hood", Launcher.hoodMeasured() ? null : "not measured yet (Test 14), so it does not move");
+                report("Flower arm", FlowerArm.measured() ? null : "not measured yet (Test 14), so it does not move");
+            }
             report("Pod positions", RobotConfig.FORWARD_POD_LEFT_IN == 0 && RobotConfig.STRAFE_POD_FORWARD_IN == 0
                     ? "not measured yet (Test 03)" : null);
             report("Launcher", RobotConfig.LAUNCH_SPEED_SHARE == 0.50 ? "auto aim not tuned yet (Test 12)" : null);

@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.util.WebHandlerManager;
 
 import org.firstinspires.ftc.robotcore.internal.webserver.WebHandler;
 import org.firstinspires.ftc.teamcode.config.FieldPoses;
+import org.firstinspires.ftc.teamcode.config.RobotConfig;
 import org.firstinspires.ftc.teamcode.dashboard.DashboardServer;
 import org.firstinspires.ftc.teamcode.opmodes.AutoRed;
 import org.firstinspires.ftc.teamcode.tests.Test11DashboardControl;
@@ -22,6 +23,7 @@ import fi.iki.elonen.NanoHTTPD;
  *
  *   ./gradlew :TeamCode:dashboardDemo                  then open http://localhost:8090/dashboard
  *   ./gradlew :TeamCode:dashboardDemo --args=auto      watch the RED Auto instead
+ *   ./gradlew :TeamCode:dashboardDemo --args=turret    the RED Auto of the robot with the turret
  *   ./gradlew :TeamCode:dashboardDemo --args=wheels    a robot with only wheels, waiting 30 s for START
  */
 public class SimDashboard extends NanoHTTPD {
@@ -47,7 +49,8 @@ public class SimDashboard extends NanoHTTPD {
     }
 
     public static void main(String[] args) throws Exception {
-        boolean auto = args.length > 0 && args[0].equals("auto");
+        RobotConfig.HAS_TURRET = args.length > 0 && args[0].equals("turret");
+        boolean auto = args.length > 0 && args[0].equals("auto") || RobotConfig.HAS_TURRET;
         boolean onlyWheels = args.length > 0 && args[0].equals("wheels");
         new SimDashboard(8090);
         System.out.println("Open http://localhost:8090/dashboard   (Ctrl+C to end)");
